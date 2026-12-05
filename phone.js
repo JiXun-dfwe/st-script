@@ -190,6 +190,7 @@ function latestDrafts() {
   return null;
 }
 
+const _pv = v => (Array.isArray(v) ? String(v[0] ?? '') : String(v ?? '')).trim();
 function mvuProfilesFromSd(sd) {
   if (!sd || typeof sd !== 'object') return [];
   const roles = sd.角色 && typeof sd.角色 === 'object' ? (Array.isArray(sd.角色) ? sd.角色[0] : sd.角色) : null;
