@@ -829,17 +829,17 @@ async function autoExpireNewTags() {
     const m = log[i];
     if (m && !m.is_user && !m.is_system) aiFloors.push(i);
   }
-  if (aiFloors.length < 3) return;
+  if (aiFloors.length < 2) return;
   const curIdx = aiFloors[aiFloors.length - 1];
-  const oldIdx = aiFloors[aiFloors.length - 3];
+  const oldIdx = aiFloors.length >= 3 ? aiFloors[aiFloors.length - 3] : -1;
   const getSd = idx => {
     const m = log[idx];
     const v = m?.variables?.[m.swipe_id ?? 0]?.stat_data;
     return v && typeof v === 'object' ? v : null;
   };
   const curSd = getSd(curIdx);
-  const oldSd = getSd(oldIdx);
-  if (!curSd?.角色 || !oldSd?.角色) return;
+  const oldSd = oldIdx >= 0 ? getSd(oldIdx) : null;
+  if (!curSd?.角色) return;
 
   const stripNew = s => String(s).replace(/（新）|\(新\)/g, '').trim();
   const hasNew = s => /（新）|\(新\)/.test(String(s));
@@ -900,7 +900,69 @@ async function autoExpireNewTags() {
   };
 
   const cloned = JSON.parse(JSON.stringify(curSd));
-  walk(cloned.角色, oldSd.角色, false);
+  if (oldSd?.角色) walk(cloned.角色, oldSd.角色, false);
+
+  // 性爱转日常时，自动把瞬态性爱字段还原回初始状态（保留天生属性、经历、身体、心、灌注、清理、残留等跨场变量）
+  const prevIdx = aiFloors[aiFloors.length - 2];
+  const prevSd = getSd(prevIdx);
+  if (prevSd?.角色) {
+    const unwrap = x => (Array.isArray(x) ? x[0] : x);
+    const valStr = x => (Array.isArray(x) ? String(x[0] ?? '') : String(x ?? '')).trim();
+    const setField = (obj, k, v) => {
+      if (!obj || typeof obj !== 'object') return;
+      if (Array.isArray(obj[k])) { if (obj[k][0] !== v) { obj[k][0] = v; changed = true; } }
+      else if (obj[k] !== v) { obj[k] = v; changed = true; }
+    };
+    const resetPartTransient = (pName, pObj) => {
+      if (!pObj || typeof pObj !== 'object') return;
+      if (pName === '子宫') {
+        if ('宫口' in pObj) setField(pObj, '宫口', '0/6 紧闭');
+        if ('下一级' in pObj) setField(pObj, '下一级', '→ 软化：还没抵上宫口');
+        if ('深浅' in pObj) setField(pObj, '深浅', '');
+      } else if (pName === '口部') {
+        if ('喉' in pObj) setField(pObj, '喉', '0/5 舔');
+        if ('含深' in pObj) setField(pObj, '含深', '');
+        if ('气' in pObj) setField(pObj, '气', '');
+        if ('下巴' in pObj) setField(pObj, '下巴', '轻松');
+        if ('嘴里' in pObj) setField(pObj, '嘴里', '空');
+      } else if (pName === '足部') {
+        if ('脚累' in pObj) setField(pObj, '脚累', '轻松');
+        if ('脚上' in pObj) setField(pObj, '脚上', '干净');
+      } else if (pName === '胸部') {
+        if ('胸上' in pObj) setField(pObj, '胸上', '干净');
+      } else if (pName === '臀部') {
+        if ('后穴' in pObj) setField(pObj, '后穴', '0/6 闭着');
+        if ('后深' in pObj) setField(pObj, '后深', '');
+      }
+    };
+    for (const rName of Object.keys(cloned.角色)) {
+      if (rName.startsWith('$')) continue;
+      const cr = unwrap(cloned.角色[rName]);
+      const pr = unwrap(prevSd.角色[rName]);
+      if (!cr || !pr || typeof cr !== 'object' || typeof pr !== 'object') continue;
+      const roleToDaily = valStr(pr.模式) === '性爱' && valStr(cr.模式) === '日常';
+      if (roleToDaily) {
+        if ('姿势' in cr) setField(cr, '姿势', '');
+        if ('衣着' in cr) setField(cr, '衣着', '');
+        if ('愉悦' in cr) setField(cr, '愉悦', '0%｜本场高潮 0 次');
+      }
+      for (const pName of ['子宫', '口部', '足部', '胸部', '臀部']) {
+        const cp = unwrap(cr[pName]);
+        const pp = unwrap(pr[pName]);
+        if (!cp || typeof cp !== 'object') continue;
+        const partToDaily = pp && typeof pp === 'object' && valStr(pp.模式) === '性爱' && valStr(cp.模式) === '日常';
+        if (roleToDaily || partToDaily) {
+          if (roleToDaily && valStr(cp.模式) === '性爱') setField(cp, '模式', '日常');
+          resetPartTransient(pName, cp);
+        }
+      }
+    }
+    const anySexNow = Object.entries(cloned.角色).some(([k, v]) => !k.startsWith('$') && valStr(unwrap(v)?.模式) === '性爱');
+    if (!anySexNow && '当前体位' in cloned && valStr(cloned.当前体位)) {
+      setField(cloned, '当前体位', '');
+    }
+  }
+
   if (changed) {
     expiringNew = true;
     try { await saveStatAt(curIdx, cloned); } finally { expiringNew = false; }
