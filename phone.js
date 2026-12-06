@@ -964,53 +964,14 @@ function show() {
   phone.focus();
 }
 
-async function reloadAll() {
-  try {
-    const wi = await import('/scripts/world-info.js');
-    wi.worldInfoCache.clear();
-    await wi.updateWorldInfoList();
-    if (wi.reloadEditor) wi.reloadEditor();
-    const ctx = host.SillyTavern?.getContext?.() ?? SillyTavern?.getContext?.();
-    if (ctx?.getCharacters) await ctx.getCharacters();
-    try {
-      const pmMod = await import('/scripts/preset-manager.js');
-      const pm = pmMod.getPresetManager?.('openai');
-      const cur = pm?.getSelectedPresetName?.();
-      if (pm && cur) {
-        const res = await fetch('/api/settings/get', { method: 'POST', headers: ctx.getRequestHeaders(), cache: 'no-cache' });
-        if (res.ok) {
-          const data = await res.json();
-          const list = data?.openai_settings?.preset_names || data?.preset_names;
-          if (list && pm.updateList) pm.updateList(cur, list[cur]);
-        }
-        await pm.selectPreset(cur);
-      }
-    } catch {}
-    await syncWbTips();
-    refreshPhone();
-    schedulePaint();
-    toastr.success('世界书、角色卡、预设与小手机词条已重载');
-  } catch (err) {
-    console.error('[st-script] reloadAll failed:', err);
-    toastr.error('重载失败：' + (err?.message || err));
-  }
-}
-
 function mountMenu() {
   $('#extensionsMenu').append(`<div id="${ID}-menu" class="extension_container">
-    <div class="list-group-item flex-container flexGap5 interactable ${ID}-open" tabindex="0" role="listitem">
-      <div class="fa-fw extensionsMenuExtensionButton"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div><span>y 一串的神秘小手机</span></div>
-    <div class="list-group-item flex-container flexGap5 interactable ${ID}-reload" tabindex="0" role="listitem">
-      <div class="fa-fw extensionsMenuExtensionButton"><i class="fa-solid fa-rotate" aria-hidden="true"></i></div><span>重载世界书/角色卡/预设</span></div></div>`);
-  $(`#${ID}-menu .${ID}-open`).on('click keydown', e => {
+    <div class="list-group-item flex-container flexGap5 interactable" tabindex="0" role="listitem">
+      <div class="fa-fw extensionsMenuExtensionButton"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg></div><span>y 一串的神秘小手机</span></div></div>`);
+  $(`#${ID}-menu .list-group-item`).on('click keydown', e => {
     if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
     $('#extensionsMenu').hide();
     show();
-  });
-  $(`#${ID}-menu .${ID}-reload`).on('click keydown', e => {
-    if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
-    $('#extensionsMenu').hide();
-    reloadAll();
   });
 }
 
