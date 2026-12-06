@@ -940,7 +940,8 @@ async function autoExpireNewTags() {
       const cr = unwrap(cloned.角色[rName]);
       const pr = unwrap(prevSd.角色[rName]);
       if (!cr || !pr || typeof cr !== 'object' || typeof pr !== 'object') continue;
-      const roleToDaily = valStr(pr.模式) === '性爱' && valStr(cr.模式) === '日常';
+      const or = oldSd?.角色 ? unwrap(oldSd.角色[rName]) : null;
+      const roleToDaily = or && typeof or === 'object' && valStr(or.模式) === '性爱' && valStr(pr.模式) === '日常' && valStr(cr.模式) === '日常';
       if (roleToDaily) {
         if ('姿势' in cr) setField(cr, '姿势', '');
         if ('衣着' in cr) setField(cr, '衣着', '');
@@ -950,7 +951,8 @@ async function autoExpireNewTags() {
         const cp = unwrap(cr[pName]);
         const pp = unwrap(pr[pName]);
         if (!cp || typeof cp !== 'object') continue;
-        const partToDaily = pp && typeof pp === 'object' && valStr(pp.模式) === '性爱' && valStr(cp.模式) === '日常';
+        const op = or && typeof or === 'object' ? unwrap(or[pName]) : null;
+        const partToDaily = op && typeof op === 'object' && pp && typeof pp === 'object' && valStr(op.模式) === '性爱' && valStr(pp.模式) === '日常' && valStr(cp.模式) === '日常';
         if (roleToDaily || partToDaily) {
           if (roleToDaily && valStr(cp.模式) === '性爱') setField(cp, '模式', '日常');
           resetPartTransient(pName, cp);
