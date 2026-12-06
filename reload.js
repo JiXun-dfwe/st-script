@@ -2,12 +2,13 @@
   const ID = 'st-reload';
   const host = typeof window.parent !== 'undefined' && window.parent !== window ? window.parent : window;
   const base = host.location.origin;
+  const hostImport = p => host.Function('p', 'return import(p)')(`${base}${p}`);
   const $ = host.jQuery ?? window.jQuery;
   const toastr = host.toastr ?? window.toastr;
 
   async function reloadAll() {
     try {
-      const wi = await import(`${base}/scripts/world-info.js`);
+      const wi = await hostImport('/scripts/world-info.js');
       wi.worldInfoCache.clear();
       await wi.updateWorldInfoList();
       if (wi.reloadEditor) wi.reloadEditor();
@@ -16,7 +17,7 @@
       if (ctx?.getCharacters) await ctx.getCharacters();
 
       try {
-        const pmMod = await import(`${base}/scripts/preset-manager.js`);
+        const pmMod = await hostImport('/scripts/preset-manager.js');
         const pm = pmMod.getPresetManager?.('openai');
         const cur = pm?.getSelectedPresetName?.();
         if (pm && cur) {
