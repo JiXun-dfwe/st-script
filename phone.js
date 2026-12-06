@@ -820,14 +820,24 @@ function getStatAt(message_id) {
 }
 
 async function saveStatAt(message_id, stat_data) {
-  const opt = { type: 'message', message_id };
-  const all = (typeof getVariables === 'function' ? getVariables(opt) : null) || {};
-  if (typeof replaceVariables === 'function') {
-    await replaceVariables({ ...all, stat_data }, opt);
-  } else {
-    if (typeof deleteVariable === 'function') await deleteVariable('stat_data', opt);
-    await insertOrAssignVariables({ stat_data }, opt);
-  }
+  const replaceStat = async opt => {
+    const all = (typeof getVariables === 'function' ? getVariables(opt) : null) || {};
+    if (typeof replaceVariables === 'function') {
+      await replaceVariables({ ...all, stat_data }, opt);
+    } else {
+      if (typeof deleteVariable === 'function') await deleteVariable('stat_data', opt);
+      await insertOrAssignVariables({ stat_data }, opt);
+    }
+  };
+  await replaceStat({ type: 'message', message_id });
+  try {
+    if (message_id === chatLog().length - 1) {
+      const chatAll = (typeof getVariables === 'function' ? getVariables({ type: 'chat' }) : null) || {};
+      if (chatAll.stat_data && typeof chatAll.stat_data === 'object') {
+        await replaceStat({ type: 'chat' });
+      }
+    }
+  } catch {}
 }
 
 function mountStatus($page) {
