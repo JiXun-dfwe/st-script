@@ -820,7 +820,14 @@ function getStatAt(message_id) {
 }
 
 async function saveStatAt(message_id, stat_data) {
-  await insertOrAssignVariables({ stat_data }, { type: 'message', message_id });
+  const opt = { type: 'message', message_id };
+  const all = (typeof getVariables === 'function' ? getVariables(opt) : null) || {};
+  if (typeof replaceVariables === 'function') {
+    await replaceVariables({ ...all, stat_data }, opt);
+  } else {
+    if (typeof deleteVariable === 'function') await deleteVariable('stat_data', opt);
+    await insertOrAssignVariables({ stat_data }, opt);
+  }
 }
 
 function mountStatus($page) {
