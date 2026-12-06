@@ -959,6 +959,24 @@ async function autoExpireNewTags() {
         }
       }
     }
+
+    // 将旧版字符串格式 身体 自动迁移为对象格式，确保后续 _.set('角色.姓名.身体.新项目', '（新）') 可直接增量写入
+    for (const rName of Object.keys(cloned.角色)) {
+      if (rName.startsWith('$')) continue;
+      const cr = unwrap(cloned.角色[rName]);
+      if (!cr || typeof cr !== 'object' || !('身体' in cr)) continue;
+      const bv = unwrap(cr.身体);
+      if (typeof bv === 'string') {
+        const obj = {};
+        for (const item of bv.split(/[｜|+＋、，,]+/).map(x => x.trim()).filter(x => x && x !== '无')) {
+          const isN = /（新）|\(新\)/.test(item);
+          const key = item.replace(/（新）|\(新\)/g, '').trim();
+          if (key) obj[key] = isN ? '（新）' : '';
+        }
+        cr.身体 = obj;
+        changed = true;
+      }
+    }
     const anySexNow = Object.entries(cloned.角色).some(([k, v]) => !k.startsWith('$') && valStr(unwrap(v)?.模式) === '性爱');
     if (!anySexNow && '当前体位' in cloned && valStr(cloned.当前体位)) {
       setField(cloned, '当前体位', '');
